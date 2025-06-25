@@ -1713,25 +1713,42 @@ export class Material implements IAnimatable, IClipPlanesHolder {
             return;
         }
 
-        const meshes = scene.meshes;
-        for (const mesh of meshes) {
-            if (!mesh.subMeshes) {
-                continue;
+        if (this.meshMap) {
+            for (const meshId in this.meshMap) {
+                const mesh = this.meshMap[meshId];
+                this._markAllSubMeshesOfMeshAsDirty(scene, mesh!, func);
             }
-            for (const subMesh of mesh.subMeshes) {
-                // We want to skip the submeshes which are not using this material or which have not yet rendered at least once
-                const material = subMesh.getMaterial() || (scene._hasDefaultMaterial ? scene.defaultMaterial : null);
-                if (material !== this) {
-                    continue;
-                }
+        } else {
+            const meshes = scene.meshes;
+            for (const mesh of meshes) {
+                this._markAllSubMeshesOfMeshAsDirty(scene, mesh, func);
+            }
+        }
+    }
 
-                for (const drawWrapper of subMesh._drawWrappers) {
-                    if (!drawWrapper || !drawWrapper.defines || !(drawWrapper.defines as MaterialDefines).markAllAsDirty) {
-                        continue;
-                    }
-                    if (this._materialContext === drawWrapper.materialContext) {
-                        func(drawWrapper.defines as MaterialDefines);
-                    }
+    /**
+     * Marks all submeshes of a material within one single mesh to indicate that their material defines need to be re-calculated
+     * @param scene defines the hosting scene
+     * @param mesh defines a mesh whom SubMeshes will be tested
+     * @param func defines a function which checks material defines against the submeshes
+     */
+    protected _markAllSubMeshesOfMeshAsDirty(scene: Scene, mesh: AbstractMesh, func: (defines: MaterialDefines) => void) {
+        if (!mesh.subMeshes) {
+            return;
+        }
+        for (const subMesh of mesh.subMeshes) {
+            // We want to skip the submeshes which are not using this material or which have not yet rendered at least once
+            const material = subMesh.getMaterial() || (scene._hasDefaultMaterial ? scene.defaultMaterial : null);
+            if (material !== this) {
+                return;
+            }
+
+            for (const drawWrapper of subMesh._drawWrappers) {
+                if (!drawWrapper || !drawWrapper.defines || !(drawWrapper.defines as MaterialDefines).markAllAsDirty) {
+                    return;
+                }
+                if (this._materialContext === drawWrapper.materialContext) {
+                    func(drawWrapper.defines as MaterialDefines);
                 }
             }
         }
